@@ -1,0 +1,23 @@
+import { useEffect, useState } from "react";
+import { Plus, Search, Pencil, Trash2, Mail, Phone, Building2 } from "lucide-react";
+import api from "../services/api";
+import Modal from "../components/Modal";
+import EmptyState from "../components/EmptyState";
+import Toast from "../components/Toast";
+import { useAuth } from "../context/AuthContext";
+
+const blank={name:"",company:"",email:"",phone:"",address:"",source:"Website",status:"Active",notes:""};
+
+export default function Customers(){
+ const {user}=useAuth(); const [items,setItems]=useState([]);const [search,setSearch]=useState("");const [modal,setModal]=useState(false);const [form,setForm]=useState(blank);const [editing,setEditing]=useState(null);const [toast,setToast]=useState("");
+ const load=()=>api.get("/customers",{params:{search}}).then(r=>setItems(r.data));
+ useEffect(()=>{load()},[search]);
+ function open(item){setEditing(item?item._id:null);setForm(item?{...blank,...item}:blank);setModal(true)}
+ async function save(e){e.preventDefault();try{editing?await api.put(`/customers/${editing}`,form):await api.post("/customers",form);setModal(false);load();setToast(editing?"Customer updated":"Customer added")}catch(e){setToast(e.response?.data?.message||"Save failed")}}
+ async function remove(id){if(!confirm("Delete this customer?"))return;try{await api.delete(`/customers/${id}`);load();setToast("Customer deleted")}catch(e){setToast(e.response?.data?.message||"Delete failed")}}
+ return <div className="page"><div className="page-heading"><div><span className="eyebrow">RELATIONSHIPS</span><h1>Customers</h1><p>Keep every customer detail organized in one place.</p></div><button className="primary-button" onClick={()=>open()}><Plus size={17}/> Add customer</button></div>
+ <div className="toolbar card"><div className="search-box"><Search size={17}/><input placeholder="Search customers…" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="toolbar-count">{items.length} customers</div></div>
+ <div className="card table-card"><div className="table-scroll"><table><thead><tr><th>Customer</th><th>Company</th><th>Contact</th><th>Source</th><th>Status</th><th>Owner</th><th></th></tr></thead><tbody>{items.map(c=><tr key={c._id}><td><div className="person-cell"><div className="avatar soft">{c.name[0]}</div><div><strong>{c.name}</strong><span>{c.email||"No email"}</span></div></div></td><td>{c.company||"—"}</td><td><div className="contact-cell">{c.phone&&<span><Phone size={13}/>{c.phone}</span>}{c.email&&<span><Mail size={13}/>{c.email}</span>}</div></td><td>{c.source}</td><td><span className={`status-badge ${c.status.toLowerCase()}`}>{c.status}</span></td><td>{c.owner?.name||"—"}</td><td><div className="row-actions"><button className="icon-button" onClick={()=>open(c)}><Pencil size={16}/></button>{(user.role==="Admin"||user.role==="Sales Manager")&&<button className="icon-button danger" onClick={()=>remove(c._id)}><Trash2 size={16}/></button>}</div></td></tr>)}</tbody></table>{!items.length&&<EmptyState title="No customers found" text="Try a different search or add your first customer."/>}</div></div>
+ {modal&&<Modal title={editing?"Edit customer":"Add customer"} onClose={()=>setModal(false)}><form className="modal-form" onSubmit={save}><div className="form-grid"><label>Name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label>Company<input value={form.company} onChange={e=>setForm({...form,company:e.target.value})}/></label><label>Email<input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>Phone<input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label><label>Source<select value={form.source} onChange={e=>setForm({...form,source:e.target.value})}><option>Website</option><option>Referral</option><option>Event</option><option>Social Media</option><option>Cold Call</option></select></label><label>Status<select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option>Active</option><option>Inactive</option></select></label></div><label>Address<input value={form.address} onChange={e=>setForm({...form,address:e.target.value})}/></label><label>Notes<textarea rows="3" value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label><div className="modal-actions"><button type="button" className="outline-button" onClick={()=>setModal(false)}>Cancel</button><button className="primary-button">{editing?"Save changes":"Add customer"}</button></div></form></Modal>}
+ <Toast message={toast} onClose={()=>setToast("")}/></div>
+}
